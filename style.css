@@ -540,7 +540,7 @@ a:hover {
 /* Conor's handwriting: Moreton, a font made by the author. Other characters keep Caveat. */
 @font-face {
     font-family: 'Moreton';
-    src: url('fonts/MoretonSmartFont.otf') format('opentype');
+    src: url('fonts/MoretonSmartFont.otf?v=2') format('opentype');
     font-display: swap;
 }
 
