@@ -537,6 +537,12 @@ a:hover {
     font-style: normal;
 }
 
+/* Handwriting has a ragged right edge, not the justified edge of the story text.
+   Notes marked "center" stay centered. */
+.story-content p.journal-entry:not(.center) {
+    text-align: left;
+}
+
 /* Conor's handwriting: Moreton, a font made by the author. Other characters keep Caveat. */
 @font-face {
     font-family: 'Moreton';
