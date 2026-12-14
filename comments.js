@@ -1,16 +1,123 @@
 (function () {
-  var container = document.querySelector(".comments-section");
-  if (!container) return;
-
-  var chapter = container.getAttribute("data-chapter");
-  if (!chapter) return;
-
   // Admin mode: add ?admin to a page's address and enter the key when asked.
   // The key is then remembered in this browser, so it never goes in the
   // address bar (where + and % get altered, and it would sit in history).
   var KEY_STORAGE = "pass-admin-key";
   var adminKey = null;
   try { adminKey = localStorage.getItem(KEY_STORAGE); } catch (_) {}
+
+  // ---- New-comment notices for the author ----
+  // In admin mode, a button in the corner says how many comments he hasn't
+  // seen yet, across the whole book, and each one links straight to it.
+
+  var CHAPTER_PAGES = { prologue: "index.html" };
+
+  function chapterTitle(slug) {
+    var m = /^chapter-(\d+)$/.exec(slug);
+    if (m) return "Chapter " + m[1];
+    return slug.charAt(0).toUpperCase() + slug.slice(1);
+  }
+
+  function commentLink(c) {
+    return (CHAPTER_PAGES[c.chapter_slug] || c.chapter_slug + ".html") + "#comment-" + c.id;
+  }
+
+  function markRead(body) {
+    body.action = "mark_read";
+    body.admin_key = adminKey;
+    return fetch("/api/comments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      keepalive: true,
+    });
+  }
+
+  var unread = [];
+  var unreadIds = {};
+  var unreadLoaded = null;
+
+  function loadUnread() {
+    unreadLoaded = fetch("/api/comments?unread", { headers: { "X-Admin-Key": adminKey } })
+      .then(function (r) { return r.ok ? r.json() : { comments: [] }; })
+      .then(function (data) {
+        unread = data.comments || [];
+        unreadIds = {};
+        unread.forEach(function (c) { unreadIds[c.id] = true; });
+        drawNotices();
+      })
+      .catch(function () {});
+    return unreadLoaded;
+  }
+
+  var noticeBox = null;
+
+  function drawNotices() {
+    if (!noticeBox) {
+      noticeBox = document.createElement("div");
+      noticeBox.className = "new-comments";
+      document.body.appendChild(noticeBox);
+    }
+    var wasOpen = noticeBox.classList.contains("open");
+    if (unread.length === 0) {
+      noticeBox.innerHTML = "";
+      noticeBox.className = "new-comments";
+      return;
+    }
+    var items = unread.map(function (c) {
+      var text = c.comment_text.length > 120 ? c.comment_text.slice(0, 120) + "…" : c.comment_text;
+      return '<li><a href="' + commentLink(c) + '" data-id="' + c.id + '">' +
+        '<span class="new-comment-where">' + escapeText(chapterTitle(c.chapter_slug)) + " · " +
+        escapeText(c.author_name) + "</span>" +
+        '<span class="new-comment-text">' + escapeText(text) + "</span></a></li>";
+    }).join("");
+    noticeBox.innerHTML =
+      '<button type="button" class="new-comments-toggle" aria-expanded="' + wasOpen + '">' +
+      unread.length + (unread.length === 1 ? " new comment" : " new comments") + "</button>" +
+      '<div class="new-comments-panel">' +
+      '  <ul>' + items + "</ul>" +
+      '  <button type="button" class="new-comments-clear">Mark all as read</button>' +
+      "</div>";
+    noticeBox.className = "new-comments has-new" + (wasOpen ? " open" : "");
+
+    noticeBox.querySelector(".new-comments-toggle").addEventListener("click", function () {
+      var open = noticeBox.classList.toggle("open");
+      this.setAttribute("aria-expanded", open);
+    });
+    noticeBox.querySelector(".new-comments-clear").addEventListener("click", function () {
+      markRead({ all: true }).then(loadUnread);
+      unread = [];
+      drawNotices();
+      document.querySelectorAll(".comment-new").forEach(function (el) {
+        el.classList.remove("comment-new");
+      });
+    });
+    noticeBox.querySelectorAll("a[data-id]").forEach(function (a) {
+      a.addEventListener("click", function () {
+        var id = Number(a.getAttribute("data-id"));
+        markRead({ ids: [id] });
+        unread = unread.filter(function (c) { return c.id !== id; });
+        noticeBox.classList.remove("open");
+        // A link to a comment on this same page only changes the #, so
+        // jumping to it is handled by the hashchange listener below.
+        setTimeout(drawNotices, 0);
+      });
+    });
+  }
+
+  function escapeText(s) {
+    var div = document.createElement("div");
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
+  if (adminKey) loadUnread();
+
+  var container = document.querySelector(".comments-section");
+  if (!container) return;
+
+  var chapter = container.getAttribute("data-chapter");
+  if (!chapter) return;
 
   var params = new URLSearchParams(window.location.search);
   var askForKey = params.has("admin") && !adminKey;
@@ -80,11 +187,7 @@
     location.search = "?admin";
   }
 
-  function escapeHtml(s) {
-    var div = document.createElement("div");
-    div.textContent = s;
-    return div.innerHTML;
-  }
+  var escapeHtml = escapeText;
 
   function formatDate(iso) {
     var d = new Date(iso);
@@ -120,8 +223,12 @@
 
   function renderComment(c, depth, replyingTo) {
     var div = document.createElement("div");
-    div.className = "comment" + (c.is_author ? " comment-author-reply" : "") + (depth > 0 ? " comment-reply" : "");
+    var isNew = adminKey && unreadIds[c.id];
+    div.id = "comment-" + c.id;
+    div.className = "comment" + (c.is_author ? " comment-author-reply" : "") + (depth > 0 ? " comment-reply" : "") +
+      (isNew ? " comment-new" : "");
     var authorBadge = c.is_author ? ' <span class="author-badge">Author</span>' : "";
+    if (isNew) authorBadge += ' <span class="new-badge">New</span>';
     var deleteBtn = adminKey
       ? ' <button class="comment-delete" title="Delete comment">&times;</button>'
       : "";
@@ -188,6 +295,7 @@
         topLevel.forEach(function (c) {
           renderThread(c, 0, list, childrenOf, null);
         });
+        jumpToComment();
       })
       .catch(function () {
         list.innerHTML = '<p class="no-comments">Could not load comments.</p>';
@@ -264,7 +372,8 @@
       e.preventDefault();
       form.querySelector('[name="name"]').value = replyForm.querySelector('[name="name"]').value;
       postComment(replyForm, c.id, function () {
-        loadComments();
+        // The author answering a comment marks it as seen.
+        if (adminKey) loadUnread().then(loadComments); else loadComments();
       });
     });
 
@@ -272,6 +381,26 @@
     var nameField = replyForm.querySelector('[name="name"]');
     (nameField.value ? replyForm.querySelector("textarea") : nameField).focus();
   }
+
+  // Comments are drawn after the page loads, so a link ending in
+  // #comment-123 can't be followed by the browser alone; scroll to it here.
+  function jumpToComment() {
+    var m = /^#comment-(\d+)$/.exec(location.hash);
+    if (!m) return;
+    var el = document.getElementById("comment-" + m[1]);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.remove("comment-highlight");
+    void el.offsetWidth; // restart the highlight animation
+    el.classList.add("comment-highlight");
+    if (adminKey && unreadIds[m[1]]) {
+      delete unreadIds[m[1]];
+      unread = unread.filter(function (c) { return String(c.id) !== m[1]; });
+      markRead({ ids: [Number(m[1])] });
+      drawNotices();
+    }
+  }
+  window.addEventListener("hashchange", jumpToComment);
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
@@ -282,5 +411,5 @@
     });
   });
 
-  loadComments();
+  if (unreadLoaded) unreadLoaded.then(loadComments); else loadComments();
 })();

@@ -32,6 +32,9 @@ function ensureTable() {
       await sql`ALTER TABLE comments ADD COLUMN IF NOT EXISTS ip_hash VARCHAR(64)`;
       // Replies point at the comment they answer; top-level comments leave it empty.
       await sql`ALTER TABLE comments ADD COLUMN IF NOT EXISTS parent_id INTEGER`;
+      // Whether the author has seen a comment yet. Comments that were already
+      // there when this column was added count as seen.
+      await sql`ALTER TABLE comments ADD COLUMN IF NOT EXISTS read_by_author BOOLEAN DEFAULT TRUE`;
     })().catch((err) => {
       tableReady = null;
       throw err;
@@ -62,7 +65,7 @@ function visitorHash(req) {
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Admin-Key");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
@@ -70,6 +73,22 @@ module.exports = async function handler(req, res) {
 
   try {
     await ensureTable();
+
+    // The author's new-comment list. The key travels in a header so it stays
+    // out of request logs.
+    if (req.method === "GET" && req.query.unread !== undefined) {
+      if (!isAdmin(req.headers["x-admin-key"])) {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+      const rows = await sql`
+        SELECT id, chapter_slug, author_name, LEFT(comment_text, 200) AS comment_text, created_at
+        FROM comments
+        WHERE read_by_author = FALSE
+        ORDER BY created_at DESC
+        LIMIT 200
+      `;
+      return res.status(200).json({ comments: rows });
+    }
 
     if (req.method === "GET") {
       const chapter = req.query.chapter;
@@ -85,6 +104,26 @@ module.exports = async function handler(req, res) {
       `;
 
       return res.status(200).json({ comments: rows });
+    }
+
+    // Marks comments as seen by the author: a list of ids, or all of them.
+    if (req.method === "POST" && (req.body || {}).action === "mark_read") {
+      const { admin_key, ids, all } = req.body;
+      if (!isAdmin(admin_key)) {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+      if (all === true) {
+        await sql`UPDATE comments SET read_by_author = TRUE WHERE read_by_author = FALSE`;
+      } else {
+        const list = (Array.isArray(ids) ? ids : [])
+          .filter((id) => /^\d+$/.test(String(id)))
+          .map(Number)
+          .slice(0, 500);
+        if (list.length > 0) {
+          await sql`UPDATE comments SET read_by_author = TRUE WHERE id = ANY(${list})`;
+        }
+      }
+      return res.status(200).json({ ok: true });
     }
 
     if (req.method === "POST") {
@@ -142,10 +181,14 @@ module.exports = async function handler(req, res) {
       }
 
       const rows = await sql`
-        INSERT INTO comments (chapter_slug, parent_id, author_name, comment_text, is_author, ip_hash)
-        VALUES (${chapter}, ${parentId}, ${name.trim()}, ${text.trim()}, ${authorFlag}, ${ipHash})
+        INSERT INTO comments (chapter_slug, parent_id, author_name, comment_text, is_author, ip_hash, read_by_author)
+        VALUES (${chapter}, ${parentId}, ${name.trim()}, ${text.trim()}, ${authorFlag}, ${ipHash}, ${authorFlag})
         RETURNING id, parent_id, author_name, comment_text, is_author, created_at
       `;
+      // Answering a comment means the author has seen it.
+      if (authorFlag && parentId) {
+        await sql`UPDATE comments SET read_by_author = TRUE WHERE id = ${parentId}`;
+      }
 
       return res.status(201).json({ comment: rows[0] });
     }

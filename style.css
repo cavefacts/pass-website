@@ -850,6 +850,132 @@ a:hover {
     border-left-color: #ff7722;
 }
 
+/* New-comment notices (admin mode only) */
+.new-comments {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1000;
+    max-width: calc(100vw - 32px);
+    display: flex;
+    flex-direction: column-reverse;
+}
+
+.new-comments-toggle {
+    display: block;
+    margin-left: auto;
+    background: #ff7722;
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    padding: 10px 18px;
+    font-family: inherit;
+    font-size: 15px;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.new-comments-toggle:hover {
+    background: #e5691f;
+}
+
+.new-comments-panel {
+    display: none;
+    width: 360px;
+    max-width: 100%;
+    max-height: 60vh;
+    overflow-y: auto;
+    margin-bottom: 10px;
+    background: #2b2b2b;
+    border: 1px solid #5a5a5a;
+    border-radius: 6px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+    padding: 8px;
+}
+
+.new-comments.open .new-comments-panel {
+    display: block;
+}
+
+.new-comments-panel ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.new-comments-panel a {
+    display: block;
+    padding: 8px 10px;
+    border-radius: 4px;
+    text-decoration: none;
+    color: #c0c0c0;
+}
+
+.new-comments-panel a:hover {
+    background: rgba(255, 119, 34, 0.12);
+}
+
+.new-comment-where {
+    display: block;
+    color: #ff7722;
+    font-size: 13px;
+    margin-bottom: 2px;
+}
+
+.new-comment-text {
+    display: block;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.new-comments-clear {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    background: none;
+    border: 1px solid #5a5a5a;
+    border-radius: 4px;
+    color: #aaa;
+    padding: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.new-comments-clear:hover {
+    border-color: #ff7722;
+    color: #ff7722;
+}
+
+.new-badge {
+    display: inline-block;
+    background: #ff7722;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 3px;
+    margin-left: 8px;
+    vertical-align: middle;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+.comment-new {
+    border-left-color: #ff7722;
+}
+
+/* Flash a comment reached from a link */
+@keyframes comment-flash {
+    from { background: rgba(255, 119, 34, 0.25); }
+    to { background: transparent; }
+}
+
+.comment-highlight > .comment-header,
+.comment-highlight > .comment-body {
+    animation: comment-flash 2.5s ease-out;
+}
+
 /* Admin controls */
 .admin-notice {
     background: rgba(255, 119, 34, 0.1);
