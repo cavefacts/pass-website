@@ -127,17 +127,19 @@
     history.replaceState(null, "", location.pathname + (query ? "?" + query : "") + location.hash);
   }
 
-  // Render PayPal tip + comments UI
-  container.innerHTML =
-    '<div class="tip-section">' +
+  // Render the PayPal tip button, which sits above the bottom navigation
+  var tip = document.querySelector(".tip-section");
+  if (tip) tip.innerHTML =
     '  <a href="https://paypal.me/duncansabien/5" class="tip-button" target="_blank" rel="noopener">' +
     '    <svg class="paypal-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">' +
     '      <path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944.901C5.026.382 5.474 0 5.998 0h7.46c2.57 0 4.578.543 5.69 1.81 1.01 1.15 1.304 2.42 1.012 4.287-.023.143-.047.288-.077.437-.983 5.05-4.349 6.797-8.647 6.797H9.603c-.564 0-1.04.408-1.13.964L7.076 21.337z"/>' +
     '      <path d="M18.429 7.74c-.01.061-.023.122-.035.186-1.06 5.434-4.679 7.314-9.3 7.314H7.381c-.564 0-1.044.408-1.13.964L5.15 22.516a.474.474 0 0 0 .467.548h3.28c.494 0 .914-.357.992-.842l.04-.216.786-4.986.05-.272a1.005 1.005 0 0 1 .992-.842h.625c4.041 0 7.205-1.642 8.128-6.39.386-1.983.186-3.638-.834-4.8a3.959 3.959 0 0 0-1.148-.976z"/>' +
     '    </svg>' +
     '    Send $5 to the author' +
-    '  </a>' +
-    '</div>' +
+    '  </a>';
+
+  // Render the comments UI
+  container.innerHTML =
     '<h3>Comments</h3>' +
     (askForKey
       ? '<form class="admin-login">' +

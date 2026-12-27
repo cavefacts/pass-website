@@ -321,7 +321,8 @@ a:hover {
     text-align: center;
     padding: 30px 0;
     border-top: 2px solid #5a5a5a;
-    margin-top: 40px;
+    max-width: 700px;
+    margin: 0 auto;
 }
 
 .chapter-nav-bottom a {
@@ -630,10 +631,53 @@ a:hover {
     color: #aaa;
 }
 
+/* "End of Book One" / "End of Book Two", between the last line of the chapter and the
+   comments. The flourish on the left is mirrored for the right. */
+.book-end {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 21px;
+    max-width: 700px;
+    margin: 40px auto 0;
+    padding: 60px 0 20px;
+    border-top: 2px solid #5a5a5a;
+}
+
+.book-end h2 {
+    font-size: 28px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    color: #d4d4d4;
+}
+
+.book-end::before,
+.book-end::after {
+    content: '';
+    flex: 0 1 78px;
+    height: 23px;
+    background: url('flourish.svg') center / contain no-repeat;
+}
+
+.book-end::after {
+    transform: scaleX(-1);
+}
+
+@media (max-width: 480px) {
+    .book-end {
+        gap: 12px;
+        padding: 40px 0 0;
+    }
+
+    .book-end h2 {
+        font-size: 22px;
+    }
+}
+
 /* Comments section */
 .comments-section {
     max-width: 700px;
-    margin: 40px auto 0;
+    margin: 0 auto;
     padding-top: 30px;
     border-top: 2px solid #5a5a5a;
 }
@@ -801,7 +845,12 @@ a:hover {
 /* Tip / PayPal button */
 .tip-section {
     text-align: center;
-    margin-bottom: 30px;
+    max-width: 700px;
+    /* room for the button, so the page does not jump when comments.js adds it */
+    min-height: 106px;
+    margin: 40px auto 0;
+    padding: 30px 0;
+    border-top: 2px solid #5a5a5a;
 }
 
 .tip-button {
